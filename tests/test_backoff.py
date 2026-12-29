@@ -900,3 +900,37 @@ def test_event_log_levels(
 
     assert backoff_log_count == max_tries - 1
     assert giveup_log_count == 1
+
+
+def test_on_exception_decorator_reuse_does_not_duplicate_handlers(caplog):
+    # Regression test for #179: reusing one decorator for several
+    # functions must not accumulate default log handlers.
+    decorator = backoff.on_exception(
+        backoff.constant, RuntimeError, max_tries=2, interval=0
+    )
+
+    def fail():
+        raise RuntimeError
+
+    with caplog.at_level(logging.INFO, logger="backoff"):
+        for _ in range(3):
+            with pytest.raises(RuntimeError):
+                decorator(fail)()
+
+    # Each run logs one backoff and one giveup, never more.
+    assert len(caplog.records) == 6
+
+
+def test_on_predicate_decorator_reuse_does_not_duplicate_handlers(caplog):
+    decorator = backoff.on_predicate(
+        backoff.constant, max_tries=2, interval=0
+    )
+
+    def return_false():
+        return False
+
+    with caplog.at_level(logging.INFO, logger="backoff"):
+        for _ in range(3):
+            assert decorator(return_false)() is False
+
+    assert len(caplog.records) == 6

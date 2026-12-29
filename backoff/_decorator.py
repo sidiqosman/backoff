@@ -81,20 +81,20 @@ def on_predicate(wait_gen: _WaitGenerator,
             This is useful for runtime configuration.
     """
     def decorate(target):
-        nonlocal logger, on_success, on_backoff, on_giveup
-
-        logger = _prepare_logger(logger)
-        on_success = _config_handlers(on_success)
-        on_backoff = _config_handlers(
+        # Configure handlers from the original arguments on every use so
+        # that reusing this decorator does not accumulate handlers.
+        prepared_logger = _prepare_logger(logger)
+        success_handlers = _config_handlers(on_success)
+        backoff_handlers = _config_handlers(
             on_backoff,
             default_handler=_log_backoff,
-            logger=logger,
+            logger=prepared_logger,
             log_level=backoff_log_level
         )
-        on_giveup = _config_handlers(
+        giveup_handlers = _config_handlers(
             on_giveup,
             default_handler=_log_giveup,
-            logger=logger,
+            logger=prepared_logger,
             log_level=giveup_log_level
         )
 
@@ -110,9 +110,9 @@ def on_predicate(wait_gen: _WaitGenerator,
             max_tries=max_tries,
             max_time=max_time,
             jitter=jitter,
-            on_success=on_success,
-            on_backoff=on_backoff,
-            on_giveup=on_giveup,
+            on_success=success_handlers,
+            on_backoff=backoff_handlers,
+            on_giveup=giveup_handlers,
             wait_gen_kwargs=wait_gen_kwargs
         )
 
@@ -181,20 +181,20 @@ def on_exception(wait_gen: _WaitGenerator,
             This is useful for runtime configuration.
     """
     def decorate(target):
-        nonlocal logger, on_success, on_backoff, on_giveup
-
-        logger = _prepare_logger(logger)
-        on_success = _config_handlers(on_success)
-        on_backoff = _config_handlers(
+        # Configure handlers from the original arguments on every use so
+        # that reusing this decorator does not accumulate handlers.
+        prepared_logger = _prepare_logger(logger)
+        success_handlers = _config_handlers(on_success)
+        backoff_handlers = _config_handlers(
             on_backoff,
             default_handler=_log_backoff,
-            logger=logger,
+            logger=prepared_logger,
             log_level=backoff_log_level,
         )
-        on_giveup = _config_handlers(
+        giveup_handlers = _config_handlers(
             on_giveup,
             default_handler=_log_giveup,
-            logger=logger,
+            logger=prepared_logger,
             log_level=giveup_log_level,
         )
 
@@ -211,9 +211,9 @@ def on_exception(wait_gen: _WaitGenerator,
             max_time=max_time,
             jitter=jitter,
             giveup=giveup,
-            on_success=on_success,
-            on_backoff=on_backoff,
-            on_giveup=on_giveup,
+            on_success=success_handlers,
+            on_backoff=backoff_handlers,
+            on_giveup=giveup_handlers,
             raise_on_giveup=raise_on_giveup,
             wait_gen_kwargs=wait_gen_kwargs
         )
