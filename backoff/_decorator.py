@@ -24,6 +24,19 @@ from backoff._typing import (
 )
 
 
+def _unwrap_descriptor(target):
+    """Return (descriptor type or None, underlying callable).
+
+    ``staticmethod``/``classmethod`` objects are not recognized as coroutine
+    functions (and ``classmethod`` objects are not callable at all), so the
+    retry wrapper must be built around the underlying function and the
+    descriptor re-applied afterwards to preserve binding semantics.
+    """
+    if isinstance(target, (staticmethod, classmethod)):
+        return type(target), target.__func__
+    return None, target
+
+
 def on_predicate(wait_gen: _WaitGenerator,
                  predicate: _Predicate[Any] = operator.not_,
                  *,
@@ -98,12 +111,14 @@ def on_predicate(wait_gen: _WaitGenerator,
             log_level=giveup_log_level
         )
 
+        descriptor, target = _unwrap_descriptor(target)
+
         if asyncio.iscoroutinefunction(target):
             retry = _async.retry_predicate
         else:
             retry = _sync.retry_predicate
 
-        return retry(
+        wrapped = retry(
             target,
             wait_gen,
             predicate,
@@ -115,6 +130,7 @@ def on_predicate(wait_gen: _WaitGenerator,
             on_giveup=on_giveup,
             wait_gen_kwargs=wait_gen_kwargs
         )
+        return descriptor(wrapped) if descriptor is not None else wrapped
 
     # Return a function which decorates a target with a retry loop.
     return decorate
@@ -198,12 +214,14 @@ def on_exception(wait_gen: _WaitGenerator,
             log_level=giveup_log_level,
         )
 
+        descriptor, target = _unwrap_descriptor(target)
+
         if asyncio.iscoroutinefunction(target):
             retry = _async.retry_exception
         else:
             retry = _sync.retry_exception
 
-        return retry(
+        wrapped = retry(
             target,
             wait_gen,
             exception,
@@ -217,6 +235,7 @@ def on_exception(wait_gen: _WaitGenerator,
             raise_on_giveup=raise_on_giveup,
             wait_gen_kwargs=wait_gen_kwargs
         )
+        return descriptor(wrapped) if descriptor is not None else wrapped
 
     # Return a function which decorates a target with a retry loop.
     return decorate

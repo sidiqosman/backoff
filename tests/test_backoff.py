@@ -900,3 +900,25 @@ def test_event_log_levels(
 
     assert backoff_log_count == max_tries - 1
     assert giveup_log_count == 1
+
+
+def test_on_predicate_staticmethod_and_classmethod(monkeypatch):
+    monkeypatch.setattr('time.sleep', lambda x: None)
+
+    class Example:
+        calls = 0
+
+        @backoff.on_predicate(backoff.expo, jitter=None, max_tries=3)
+        @staticmethod
+        def static_value():
+            Example.calls += 1
+            return Example.calls if Example.calls >= 3 else None
+
+        @backoff.on_predicate(backoff.expo, jitter=None, max_tries=3)
+        @classmethod
+        def class_value(cls):
+            cls.calls += 1
+            return cls.calls if cls.calls >= 6 else None
+
+    assert Example.static_value() == 3
+    assert Example.class_value() == 6

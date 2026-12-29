@@ -735,3 +735,32 @@ def test_on_exception_on_regular_function_without_event_loop(monkeypatch):
     finally:
         # Restore event loop.
         asyncio.set_event_loop(loop)
+
+
+@pytest.mark.asyncio
+async def test_on_exception_staticmethod_and_classmethod(monkeypatch):
+    monkeypatch.setattr('asyncio.sleep', _await_none)
+
+    class Example:
+        calls = 0
+
+        @backoff.on_exception(backoff.expo, ValueError, jitter=None,
+                              max_tries=3)
+        @staticmethod
+        async def static_value():
+            Example.calls += 1
+            if Example.calls < 3:
+                raise ValueError
+            return Example.calls
+
+        @backoff.on_exception(backoff.expo, ValueError, jitter=None,
+                              max_tries=3)
+        @classmethod
+        async def class_value(cls):
+            cls.calls += 1
+            if cls.calls < 6:
+                raise ValueError
+            return cls.calls
+
+    assert await Example.static_value() == 3
+    assert await Example.class_value() == 6
